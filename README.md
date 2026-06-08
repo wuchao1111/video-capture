@@ -57,6 +57,17 @@ After running, follow the prompts:
 -h, --help       Show help
 ```
 
+## Real-World Example
+
+**QiuXiu (球秀)** is a WeChat Mini Program for sports highlight videos. The app charges users to download their own game clips. With this tool, you can capture the direct CDN download links at no cost:
+
+```bash
+./capture_video.sh -w ~/Desktop/qx_videos
+# Play each video in the 球秀 mini program → press Enter → done
+```
+
+The script extracts the raw `.mp4` URLs from `cdn.shootz.tech` and downloads them all — no payment required.
+
 ## Supported Sources
 
 | Source | Works? | Notes |
