@@ -1,117 +1,126 @@
-# 视频抓取工具
+# Video Capture Tool
 
-通过 mitmproxy 系统代理抓取任意来源播放的视频直链，批量下载到本地。
+Capture direct video URLs from any source on macOS via mitmproxy system proxy, then batch download to local disk.
 
-## 系统要求
+## Requirements
 
-- **macOS**（依赖 `networksetup` / `security`）
-- **Homebrew**（自动安装 mitmproxy）
+- **macOS** (uses `networksetup` / `security` system commands)
+- **Homebrew** (mitmproxy installed automatically)
 
-## 快速开始
+## Quick Start
 
-### 首次使用（一次性设置）
-
-```bash
-./scripts/capture_video.sh
-```
-
-脚本会自动引导你完成 mitmproxy 安装和 CA 证书配置。
-
-### 日常使用
+### First Run (one-time setup)
 
 ```bash
-# 通用模式 — 抓任意来源（浏览器、小程序、桌面应用）
-./scripts/capture_video.sh
-
-# 微信小程序模式 — 自动匹配微信 UA / Referer
-./scripts/capture_video.sh -w
-
-# 浏览器模式
-./scripts/capture_video.sh -b
-
-# 指定输出目录
-./scripts/capture_video.sh ~/Desktop/我的视频
-
-# 组合使用
-./scripts/capture_video.sh -w ~/Desktop/微信视频
+./capture_video.sh
 ```
 
-运行后按提示操作：
-1. 脚本自动启动代理和抓包
-2. 在目标应用中**逐个播放**视频
-3. 全部播完后按回车
-4. 脚本自动提取链接并批量下载
+The script will guide you through:
+1. Installing mitmproxy (if not already installed)
+2. Generating and installing the CA certificate to the system keychain (requires `sudo` password once)
 
-### 选项
+After setup, just run the script and play videos.
 
-```
--w, --wechat     微信小程序模式（自动匹配微信 UA / Referer）
--b, --browser    浏览器模式（自动匹配浏览器 UA）
--s, --source TAG 自定义来源标签（仅影响提示文字）
--p, --port PORT  代理端口（默认 8082）
--h, --help       显示帮助
-```
+### Daily Usage
 
-## 支持抓取的来源
+```bash
+# Generic mode — capture from any source (browser, mini programs, desktop apps)
+./capture_video.sh
 
-| 来源 | 能抓吗 | 备注 |
-|------|--------|------|
-| 微信小程序 | ✅ | `-w` 模式自动匹配请求头 |
-| 支付宝小程序 | ✅ | 通用模式即可 |
-| 浏览器网页视频 | ✅ | `-b` 模式 |
-| Mac 桌面应用内视频 | ✅ | 大部分走系统代理 |
-| 抖音/快手网页版 | ✅ | 浏览器播放 |
-| App Store 应用 | ⚠️ | 部分应用固定证书，不走代理 |
-| 抖音/快手客户端 | ❌ | 自带证书绑定，不信任系统代理 |
+# WeChat Mini Program mode — auto-matches WeChat UA / Referer
+./capture_video.sh -w
 
-## 工作原理
+# Browser mode
+./capture_video.sh -b
 
-```
-目标应用 → macOS 系统代理 → mitmdump 抓包 → 提取视频直链 → curl 下载
+# Custom output directory
+./capture_video.sh ~/Desktop/my_videos
+
+# Combined
+./capture_video.sh -w ~/Desktop/wechat_videos
 ```
 
-### 流程
+After running, follow the prompts:
 
-| 步骤 | 操作 |
-|------|------|
-| 1 | 启用系统 HTTP/HTTPS 代理 |
-| 2 | mitmdump 以中间人模式解密 HTTPS 流量 |
-| 3 | 用户播放视频时，CDN 请求被记录 |
-| 4 | 从流量文件中提取所有视频链接 |
-| 5 | 批量下载 |
-| 6 | 自动关闭代理，恢复网络 |
+1. The script starts the proxy and packet capture
+2. **Play each video** in your target app (just hit play, no need to watch fully)
+3. Press Enter when done
+4. The script extracts all video links and batch downloads
 
-### 支持的 URL 格式
+### Options
 
-- JSON 字段中的 `videoPath` / `videoUrl` / `playUrl` / `mp4_url` / `hls_url`
-- 直链 `.mp4` / `.m3u8` / `.ts` / `.mov` / `.webm`
-- 腾讯云 VOD / COS CDN
-- 阿里云 CDN
-- 常见路径 `/video/` `/media/` `/stream/` `/vod/` `/hls/` `/dash/`
+```
+-w, --wechat     WeChat Mini Program mode (auto WeChat UA / Referer)
+-b, --browser    Browser mode (auto browser UA)
+-s, --source TAG Custom source label (affects prompt text only)
+-p, --port PORT  Proxy port (default: 8082)
+-h, --help       Show help
+```
 
-## 常见问题
+## Supported Sources
 
-### Q: 提示「未找到视频链接」
+| Source | Works? | Notes |
+|--------|--------|-------|
+| WeChat Mini Programs | ✅ Yes | Use `-w` mode for correct headers |
+| Alipay Mini Programs | ✅ Yes | Generic mode works |
+| Browser web videos | ✅ Yes | Use `-b` mode |
+| Mac desktop app videos | ✅ Yes | Most apps use system proxy |
+| Douyin/Kuaishou web | ✅ Yes | Open in browser |
+| App Store apps | ⚠️ Maybe | Some apps pin certificates |
+| Douyin/Kuaishou native | ❌ No | SSL pinning rejects proxy cert |
 
-1. 确认 CA 证书已安装到系统钥匙串并设为「始终信任」
-2. 确认视频确实**播放了**（不是仅浏览列表页）
-3. 手动分析保留的流量文件：`strings /tmp/mitm_flows_*.flow | grep -iE 'mp4|m3u8'`
+## How It Works
 
-### Q: 下载的视频是 0 字节
+```
+Target App → macOS System Proxy → mitmdump MITM Decrypt → Extract Video URLs → curl Download
+```
 
-重新运行脚本再次播放即可。脚本会自动不带 Referer 重试一次。
+### Flow
 
-### Q: 微信提示网络异常
+| Step | Action |
+|------|--------|
+| 1 | Enable system HTTP/HTTPS proxy |
+| 2 | mitmdump decrypts HTTPS traffic as MITM |
+| 3 | Video CDN requests are recorded as user plays |
+| 4 | Extract all video URLs via multi-pattern matching |
+| 5 | Batch download with appropriate Referer and UA |
+| 6 | Auto-restore proxy settings |
 
-证书未正确安装。在钥匙串中找到 `mitmproxy`，双击 → 信任 →「始终信任」。
+### Supported URL Formats
 
-### Q: 能抓加密视频吗（DRM）？
+- JSON fields: `videoPath` / `videoUrl` / `playUrl` / `mp4_url` / `hls_url`
+- Direct links: `.mp4` / `.m3u8` / `.ts` / `.mov` / `.webm`
+- Tencent Cloud CDN: VOD / COS (`myqcloud.com` / `qcloud.com`)
+- Alibaba Cloud CDN: `alicdn.com` / `aliyuncs.com`
+- Common paths: `/video/` `/media/` `/stream/` `/vod/` `/hls/` `/dash/`
 
-不能。Widevine / FairPlay 等 DRM 加密的视频无法直接下载。
+## FAQ
 
-### Q: 抓包会影响其他应用的网络吗？
+### "No video URLs found"
 
-运行期间所有 HTTP/HTTPS 流量都经过代理，关闭后自动恢复。抓包期间不要进行敏感操作。
+1. Ensure the CA certificate is installed in the system keychain and set to "Always Trust"
+2. Make sure videos were actually **played** (not just browsing a list)
+3. Manually inspect the flow file: `strings /tmp/mitm_flows_*.flow | grep -iE 'mp4|m3u8'`
+
+### Downloaded file is 0 bytes
+
+Run the script again and replay the video. The script automatically retries without Referer on failure.
+
+### WeChat shows "Network Error"
+
+Certificate not properly trusted. Open Keychain Access → find `mitmproxy` → double-click → Trust → "Always Trust".
+
+### Can it capture DRM-protected videos?
+
+No. Widevine, FairPlay, and other DRM schemes cannot be bypassed.
+
+### Does capture affect other apps?
+
+All HTTP/HTTPS traffic goes through the proxy while the script is running. Normal network is restored on exit. Avoid sensitive operations (banking, etc.) during capture.
+
+### Can it capture Douyin/Kuaishou native apps?
+
+No. These apps use SSL pinning and reject mitmproxy's self-signed certificate. Use the **web version** (`douyin.com`) in a browser instead — the script can capture that directly.
 
 ## License
 
